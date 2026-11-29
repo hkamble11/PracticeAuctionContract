@@ -89,14 +89,14 @@ contract auctionContract {
     }   
     // Bidders bidding place 
     mapping(uint => mapping(address => uint)) public lockedAmount;
-function getTotalLocked(address _bidder) public view returns(uint) {
-    uint totalLocked = 0;
+    function getTotalLocked(address _bidder) public view returns(uint) {
+         uint totalLocked = 0;
 
-    for(uint i = 0; i < item_ID; i++) {
-        totalLocked += lockedAmount[i][_bidder];
-    }
+        for(uint i = 0; i < item_ID; i++) {
+            totalLocked += lockedAmount[i][_bidder];
+        }
 
-    return totalLocked;
+            return totalLocked;
 }
  function bidderPlace(uint _auction_itemID, uint _bidAmount) public {
 
@@ -104,11 +104,8 @@ function getTotalLocked(address _bidder) public view returns(uint) {
     require(!isHolder[msg.sender], "Holder cannot participate");
     require(_auction_itemID < item_ID, "Auction does not exist");
     require(auction[_auction_itemID].auctionEnd > block.timestamp, "Auction ended");
-
-    require(
-        _bidAmount > auction[_auction_itemID].auctionMinimumBid,
-        "Bid must be higher"
-    );
+    uint newHighestBid = auction[_auction_itemID].auctionMinimumBid;
+    require( _bidAmount > newHighestBid, "Bid must be higher");
 
     address previousBidder = highestBidder[_auction_itemID]._bidderAddress;
 
