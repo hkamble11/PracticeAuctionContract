@@ -78,7 +78,7 @@ contract auctionContract {
        
     }
     // bidder Data 
-    function bidderData(string memory _name, uint _number, string memory _mail ) public {
+    function bidderData(string memory _name, uint _number, string memory _mail) public {
         require(!isBider[msg.sender], "You already have account");
         biders[msg.sender].biderName = _name;
         biders[msg.sender].biderNumber = _number;
@@ -88,21 +88,50 @@ contract auctionContract {
         isBider[msg.sender] = true;
     }   
     // Bidders bidding place 
-    function bidderPlace(uint _auction_itemID, address _holderAddress, uint _bidAmount) public {
-        // who can call it in what condition 
-        require(isBider[msg.sender], "You arenotin the list First opne the Account ");
-        require(!isHolder[msg.sender], "You are hosting the Bid So you can not paticipant in it");
-        require(_auction_itemID < item_ID, 'Auction does not Exist');
-        require(auction[_auction_itemID].auctionEnd > block.timestamp, "Auction has Already Ended");
-        require(_bidAmount > auction[_auction_itemID].auctionMinimumBid, "Bid must be higher, Try Again");
-        // does state chages
-       
-        if(_bidAmount > auction[_auction_itemID].auctionMinimumBid) {
-            auction[_auction_itemID].auctionMinimumBid = _bidAmount;
-            highestBidder[_auction_itemID] = Highest(msg.sender, _bidAmount);
+    mapping(uint => mapping(address => uint)) public lockedAmount;
+function getTotalLocked(address _bidder) public view returns(uint) {
+    uint totalLocked = 0;
 
-        }
+    for(uint i = 0; i < item_ID; i++) {
+        totalLocked += lockedAmount[i][_bidder];
     }
+
+    return totalLocked;
+}
+ function bidderPlace(uint _auction_itemID, uint _bidAmount) public {
+
+    require(isBider[msg.sender], "Account not registered");
+    require(!isHolder[msg.sender], "Holder cannot participate");
+    require(_auction_itemID < item_ID, "Auction does not exist");
+    require(auction[_auction_itemID].auctionEnd > block.timestamp, "Auction ended");
+
+    require(
+        _bidAmount > auction[_auction_itemID].auctionMinimumBid,
+        "Bid must be higher"
+    );
+
+    address previousBidder = highestBidder[_auction_itemID]._bidderAddress;
+
+    uint availableBalance =
+        biders[msg.sender].biderBalance
+        - getTotalLocked(msg.sender)
+        + lockedAmount[_auction_itemID][msg.sender];
+
+    require(availableBalance >= _bidAmount, "Insufficient available balance");
+
+    // Release previous bidder's locked money
+    if(previousBidder != address(0)) {
+        lockedAmount[_auction_itemID][previousBidder] = 0;
+    }
+
+    // Update highest bidder
+    auction[_auction_itemID].auctionMinimumBid = _bidAmount;
+
+    highestBidder[_auction_itemID] = Highest(msg.sender, _bidAmount);
+
+    // Lock new bidder's money
+    lockedAmount[_auction_itemID][msg.sender] = _bidAmount;
+}
 
     // fucntion for transfer highest bidder to is item and auction owner to he money
     function winner(uint _auction_ID) public {
@@ -124,29 +153,37 @@ contract auctionContract {
         
         // Auction history store
         history[_auction_ID] = History(seller, buyer, price);
+
+        lockedAmount[_auction_ID][buyer] = 0;
         // remove the auction here
         delete auction[_auction_ID];
         
     }
      // Deposit Money buy bidders;
-    function deposit(uint _amount) public {
+    function deposit() public payable{
         require(isBider[msg.sender], "You name is not in the list Please Open the Account");
-        require(_amount > 0, "Amount should be greater then zero");
-        biders[msg.sender].biderBalance += _amount;
+        require(msg.value > 0, "Amount should be greater then zero");
+        biders[msg.sender].biderBalance += msg.value;
     }
     // Normal Withdrawal
-    function withdrawl(uint _amount) public {
-        // Check
-        require(isBider[msg.sender], "You dont have account here, Please first open the account");
-        require(_amount <= biders[msg.sender].biderBalance, "Insufficinet Balance");
-        // Effect
-        biders[msg.sender].biderBalance -= _amount;
-        // Interaction 
-        (bool success,) = payable(msg.sender).call{value: _amount}("");
-        require(success, "Transfer Failed");
-    }
+  function withdrawl(uint _amount) public {
+
+    require(isBider[msg.sender], "Account not registered");
+    require(_amount > 0, "Amount must be greater than zero");
+
+    uint availableBalance =
+        biders[msg.sender].biderBalance - getTotalLocked(msg.sender);
+
+    require(_amount <= availableBalance, "Insufficient available balance");
+
+    biders[msg.sender].biderBalance -= _amount;
+
+    (bool success,) = payable(msg.sender).call{value: _amount}("");
+
+    require(success, "Transfer failed");
+}
 
 
-    // Withdrawal Money after the Aution --- 
+    // Withdrawal Money after the Aution --- --- --- --- 
 
 }
